@@ -1,0 +1,68 @@
+{
+  "name": "magpie-page-team-pool",
+  "version": "1.0.0",
+  "description": "Magpie 团队弹性配额池插件：支持多模型/多供应商独立建池、订阅周容量自动校准、按工作日分摊预算、每人每日保底与公共池共享及次日滚存。Multi-pool shared quota page plugin for Magpie: auto-calibrated weekly capacity, workday split, daily base + shared pool & rollover.",
+  "author": "wisen <wisen1999@gmail.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/wisenchen/magpie-page-team-pool#readme",
+  "bugs": {
+    "url": "https://github.com/wisenchen/magpie-page-team-pool/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wisenchen/magpie-page-team-pool.git"
+  },
+  "type": "module",
+  "main": "./index.mjs",
+  "files": [
+    "index.mjs",
+    "lib",
+    "page",
+    "ui",
+    "LICENSE",
+    "README.md",
+    "README.en.md"
+  ],
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22",
+    "magpie": ">=0.1.1340"
+  },
+  "keywords": [
+    "magpie",
+    "magpie-page",
+    "magpie-plugin",
+    "quota",
+    "team-pool",
+    "budget",
+    "gateway"
+  ],
+  "magpie": {
+    "name": "Team Pool",
+    "summary": {
+      "en": "Multi-pool shared quota manager for Magpie gateways: create independent pools per provider or model, auto-calibrate subscription accounts or set pay-as-you-go weekly budgets, split by actual workdays (holiday-aware), guarantee per-member daily base quotas with shared overflow pool, daily rollover, early daily release, and zero-conflict native limit sync.",
+      "zh": "Magpie 多池子团队弹性配额池：支持按供应商或模型创建多个互不干扰的配额池，自动校准订阅账号周容量并兼容按量/余额供应商，按实际工作日（支持节假日/调休）分摊每日预算，保障每人每日保底额度、未用完次日自动滚存至公共弹性池，支持请假提前释放、美元/百分比安全预留及一键备份还原。"
+    },
+    "page": {
+      "title": "Team Pool",
+      "titles": {
+        "en": "Team Pool",
+        "zh": "团队弹性池"
+      },
+      "file": "page/index.html",
+      "icon": "page/icon.svg",
+      "service": {
+        "port": 3466,
+        "option": "port"
+      }
+    },
+    "permissions": [],
+    "options": {
+      "port": 3466
+    },
+    "icon": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIj48cmVjdCB4PSI0IiB5PSI0IiB3aWR0aD0iOTIiIGhlaWdodD0iOTIiIHJ4PSIyMCIgZmlsbD0iIzBmMTcyYSIvPjxyZWN0IHg9IjE4IiB5PSI1NiIgd2lkdGg9IjE2IiBoZWlnaHQ9IjI2IiByeD0iNCIgZmlsbD0iIzM4YmRmOCIvPjxyZWN0IHg9IjQyIiB5PSIzOCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjQ0IiByeD0iNCIgZmlsbD0iIzEwYjk4MSIvPjxyZWN0IHg9IjY2IiB5PSIyNCIgd2lkdGg9IjE2IiBoZWlnaHQ9IjU4IiByeD0iNCIgZmlsbD0iI2Y1OWUwYiIvPjwvc3ZnPg=="
+  }
+}

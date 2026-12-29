@@ -1,0 +1,1581 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Team Pool · Magpie</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-2: #f1f3f6;
+      --border: #e2e6ec;
+      --fg: #111827;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.12);
+      --green: #059669;
+      --green-soft: rgba(5, 150, 105, 0.12);
+      --amber: #d97706;
+      --amber-soft: rgba(217, 119, 6, 0.14);
+      --red: #dc2626;
+      --red-soft: rgba(220, 38, 38, 0.12);
+      --radius: 10px;
+    }
+    html[data-theme="dark"] {
+      --bg: #0f1115;
+      --surface: #171a21;
+      --surface-2: #1f242e;
+      --border: #2a303c;
+      --fg: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.16);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.16);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.16);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.16);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px 22px 44px;
+      font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; display: grid; gap: 16px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .title-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .title-group h1 { margin: 0; font-size: 18px; font-weight: 700; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+    }
+    .badge.observe { background: var(--amber-soft); color: var(--amber); }
+    .badge.enforce { background: var(--green-soft); color: var(--green); }
+    .badge.danger { background: var(--red-soft); color: var(--red); }
+    .badge.info { background: var(--accent-soft); color: var(--accent); }
+    .badge.muted { background: var(--surface-2); color: var(--muted); }
+    .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    button {
+      font: inherit; cursor: pointer; border-radius: 7px; padding: 6px 12px;
+      border: 1px solid var(--border); background: var(--surface); color: var(--fg);
+      transition: opacity .15s, border-color .15s, background .15s;
+    }
+    button:hover { border-color: var(--accent); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    button.danger { background: var(--red-soft); color: var(--red); border-color: transparent; font-weight: 600; }
+    button.small { padding: 3px 9px; font-size: 12px; }
+
+    /* Multi-Pool Switcher Bar */
+    .pool-bar {
+      display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 8px 10px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    }
+    .pool-tab {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 12px;
+      border-radius: 8px; border: 1px solid transparent; background: var(--surface-2);
+      color: var(--fg); font-weight: 500; font-size: 12.5px;
+    }
+    .pool-tab:hover { border-color: var(--accent); }
+    .pool-tab.active {
+      background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600;
+    }
+    .pool-tab-pat {
+      font-size: 11px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 1px 5px; border-radius: 4px; background: var(--surface);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 999px; display: inline-block; flex-shrink: 0; }
+    .dot.on { background: var(--green); }
+    .dot.off { background: var(--amber); }
+    .dot.empty { background: var(--red); }
+    .pool-add-btn {
+      margin-left: auto; border-style: dashed; font-weight: 600; color: var(--accent);
+    }
+
+    .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    @media (max-width: 900px) { .grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 520px) { .grid4 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .kpi-label { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+    .kpi-value { font-size: 24px; font-weight: 700; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 12px; color: var(--muted); }
+
+    .bar { height: 7px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin-top: 8px; display: flex; }
+    .bar-seg { height: 100%; transition: width .25s; }
+    .bar-seg.blue { background: var(--accent); }
+    .bar-seg.amber { background: var(--amber); }
+    .bar-seg.green { background: var(--green); }
+    .bar-seg.red { background: var(--red); }
+
+    .sec-head {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      margin-bottom: 12px;
+    }
+    .sec-head h2 { margin: 0; font-size: 14.5px; font-weight: 700; }
+    .sec-sub { font-size: 12px; color: var(--muted); }
+
+    .week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 720px) { .week-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+    .day-pill {
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px 10px;
+      background: var(--surface-2); cursor: pointer; text-align: left;
+      display: grid; gap: 3px; transition: border-color .15s, background .15s;
+    }
+    .day-pill.workday { background: var(--surface); }
+    .day-pill.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+    .day-pill.off { opacity: 0.72; border-style: dashed; }
+    .day-top { display: flex; justify-content: space-between; align-items: center; font-weight: 600; font-size: 12px; }
+    .day-spend { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 8px 8px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: middle; }
+    th { font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    tr:last-child td { border-bottom: none; }
+    .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .table-wrap { overflow-x: auto; }
+
+    input[type="number"], input[type="text"], select {
+      font: inherit; background: var(--surface-2); color: var(--fg);
+      border: 1px solid var(--border); border-radius: 6px; padding: 4px 7px;
+    }
+    input[type="number"]:focus, input[type="text"]:focus { outline: none; border-color: var(--accent); }
+    .in-sm { width: 78px; text-align: right; }
+    .in-md { width: 180px; }
+    .in-lg { width: 100%; max-width: 420px; }
+
+    .settings-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+    @media (max-width: 780px) { .settings-grid { grid-template-columns: 1fr; } }
+    .field { display: grid; gap: 4px; }
+    .field label { font-size: 12px; font-weight: 600; color: var(--fg); }
+    .field .hint { font-size: 11.5px; color: var(--muted); }
+    .row-inline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .notice {
+      padding: 10px 13px; border-radius: 8px; font-size: 12.5px;
+      background: var(--accent-soft); color: var(--fg); border: 1px solid var(--border);
+    }
+    .notice.warn { background: var(--amber-soft); }
+    .notice.err { background: var(--red-soft); color: var(--red); }
+
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 200;
+      background: var(--fg); color: var(--bg); padding: 9px 14px; border-radius: 8px;
+      font-size: 12.5px; font-weight: 500; opacity: 0; pointer-events: none; transition: opacity .2s;
+    }
+    .toast.show { opacity: 1; }
+    .mini-bar { width: 96px; height: 6px; background: var(--surface-2); border-radius: 99px; overflow: hidden; display: inline-flex; vertical-align: middle; margin-right: 6px; }
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+
+    /* Searchable Magpie-style Model Picker */
+    .model-picker { position: relative; max-width: 340px; width: 100%; }
+    .model-trigger {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 10px; border-radius: 7px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--fg); text-align: left; font-weight: 500;
+    }
+    .model-trigger:hover { border-color: var(--accent); }
+    .model-popover {
+      position: absolute; left: 0; top: calc(100% + 6px); width: 100%; min-width: 300px; z-index: 160;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      box-shadow: 0 12px 34px rgba(0,0,0,0.20); padding: 8px; display: none;
+    }
+    #model-popover { top: auto; bottom: calc(100% + 6px); }
+    .model-popover.open { display: grid; gap: 6px; }
+    .model-pop-head { font-size: 11.5px; color: var(--muted); padding: 2px 4px; }
+    .model-search { width: 100%; padding: 6px 8px; border-radius: 6px; }
+    .model-list { max-height: 320px; overflow-y: auto; display: grid; gap: 2px; }
+    .model-opt {
+      width: 100%; text-align: left; border: none; background: transparent; padding: 6px 8px;
+      border-radius: 6px; display: grid; gap: 1px;
+    }
+    .model-opt:hover { background: var(--surface-2); border-color: transparent; }
+    .model-opt.active { background: var(--accent-soft); }
+    .model-opt-title { font-size: 12.5px; font-weight: 600; color: var(--fg); }
+    .model-opt-sub { font-size: 11px; color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    /* Empty State & 3-Step Setup Wizard Modal */
+    .empty-card {
+      text-align: center; padding: 44px 24px; display: grid; gap: 12px; justify-items: center;
+    }
+    .empty-card h2 { margin: 0; font-size: 18px; }
+    .empty-card p { margin: 0; max-width: 520px; color: var(--muted); }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 100; background: rgba(15, 17, 21, 0.55);
+      display: none; align-items: flex-start; justify-content: center;
+      padding: 36px 20px 60px; overflow-y: auto;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 780px; overflow: visible;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      padding: 22px 24px; display: grid; gap: 16px; box-shadow: 0 20px 50px rgba(0,0,0,0.28);
+    }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .modal-head h2 { margin: 0; font-size: 16.5px; }
+    .stepper { display: flex; gap: 8px; }
+    .step-chip {
+      flex: 1; padding: 7px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+      background: var(--surface-2); color: var(--muted); text-align: center;
+    }
+    .step-chip.active { background: var(--accent-soft); color: var(--accent); }
+    .step-chip.done { background: var(--green-soft); color: var(--green); }
+    .wiz-list {
+      max-height: 340px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 12px; display: grid; gap: 6px; background: var(--bg);
+    }
+    #wiz-members-list {
+      grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px;
+    }
+    @media (max-width: 640px) { #wiz-members-list { grid-template-columns: 1fr; } }
+    .wiz-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 4px 2px; border-bottom: 1px solid var(--border); font-size: 12.5px;
+    }
+    .wiz-row:last-child { border-bottom: none; }
+    .modal-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 6px; border-top: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="title-group">
+        <h1 id="t-title">团队弹性配额池</h1>
+        <span id="mode-badge" class="badge observe">观察模式</span>
+        <span id="meta-time" class="muted" style="font-size:12px;"></span>
+      </div>
+      <div class="actions">
+        <button id="btn-lang" class="small" type="button">EN</button>
+        <button id="btn-refresh" type="button">刷新数据</button>
+        <button id="btn-sync" class="primary" type="button">立即同步限额</button>
+      </div>
+    </div>
+
+    <!-- Multi-Pool Switcher Bar -->
+    <div class="pool-bar" id="pool-bar">
+      <div id="pool-tabs" class="row-inline" style="gap:6px;"></div>
+      <button id="btn-new-pool" class="pool-add-btn small" type="button">＋ 新建池子</button>
+    </div>
+
+    <!-- Empty State for Fresh Installs -->
+    <div id="empty-state" class="card empty-card hidden">
+      <h2 id="t-empty-title">还没有配置团队配额池</h2>
+      <p id="t-empty-desc">支持按供应商或模型创建多个互不干扰的弹性额度池（例如 ChatGPT 池、智谱 GLM 池、DeepSeek 池或全模型池），自动保障每人每日基础额度，并共享弹性公共池与次日滚存。</p>
+      <button id="btn-empty-start" class="primary" type="button">开始 3 步快速配置</button>
+    </div>
+
+    <!-- Main Dashboard (visible when an active pool exists) -->
+    <div id="dashboard-body" style="display:grid; gap:16px;">
+      <div id="banner-box" style="display:grid; gap:8px;"></div>
+
+      <!-- 4 KPI Cards -->
+      <div class="grid4">
+        <div class="card">
+          <div class="kpi-label"><span id="t-k1">本周可用总预算</span><span id="k1-tag" class="badge info">自动统计</span></div>
+          <div class="kpi-value" id="k1-val">—</div>
+          <div class="kpi-sub" id="k1-sub">—</div>
+          <div class="bar"><div id="k1-bar" class="bar-seg blue" style="width:0%"></div></div>
+        </div>
+        <div class="card">
+          <div class="kpi-label"><span id="t-k2">今日全组可用预算</span><span id="k2-tag" class="badge muted">含滚存</span></div>
+          <div class="kpi-value" id="k2-val">—</div>
+          <div class="kpi-sub" id="k2-sub">—</div>
+          <div class="bar"><div id="k2-bar" class="bar-seg green" style="width:0%"></div></div>
+        </div>
+        <div class="card">
+          <div class="kpi-label"><span id="t-k3">今日公共弹性池剩余</span><span id="k3-tag" class="badge enforce">充裕</span></div>
+          <div class="kpi-value" id="k3-val">—</div>
+          <div class="kpi-sub" id="k3-sub">—</div>
+          <div class="bar"><div id="k3-bar" class="bar-seg amber" style="width:0%"></div></div>
+        </div>
+        <div class="card">
+          <div class="kpi-label"><span id="t-k4">今日基础保底预留</span><span id="k4-tag" class="badge muted">0 人</span></div>
+          <div class="kpi-value" id="k4-val">—</div>
+          <div class="kpi-sub" id="k4-sub">—</div>
+          <div class="bar"><div id="k4-bar" class="bar-seg blue" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <!-- Week Calendar -->
+      <div class="card">
+        <div class="sec-head">
+          <div>
+            <h2 id="t-week-title">本周工作日历（点击日期可切换放假 / 调休）</h2>
+            <div class="sec-sub" id="week-summary">—</div>
+          </div>
+        </div>
+        <div class="week-strip" id="week-strip"></div>
+      </div>
+
+      <!-- Member Quotas -->
+      <div class="card">
+        <div class="sec-head">
+          <div>
+            <h2 id="t-members-title">成员配额与实时状态</h2>
+            <div class="sec-sub" id="t-members-sub">每人每天优先保障自己的「每日保底」（不会被别人抢光）；用完保底后自动使用「公共弹性池」。「单日封顶」为选填项，用于防止单人把公共池一次刷爆，留空即不限制。</div>
+          </div>
+          <div class="row-inline">
+            <button id="btn-release-zero" class="small" type="button">释放今日 $0 成员</button>
+            <span class="muted" style="font-size:12px;" id="t-bulk-base" title="批量设置所有托管成员每天保底可用的基础额度">全员默认保底 $</span>
+            <input id="bulk-base" class="in-sm" type="number" min="0" step="5" value="40">
+            <button id="btn-bulk-base" class="small" type="button">应用全员</button>
+            <span class="muted" style="font-size:12px;" id="t-global-cap" title="选填：限制单人每天最多能花多少（保底+公共池总计），防止跑死循环刷爆公共池；留空表示不限制">全员单日封顶 $</span>
+            <input id="global-cap" class="in-sm" type="number" min="0" step="10" placeholder="不限制" title="留空表示不限制单人从公共池取用的上限">
+            <button id="btn-global-cap" class="small" type="button">保存</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th id="th-m-on">托管</th>
+                <th id="th-m-name">成员</th>
+                <th id="th-m-status">状态</th>
+                <th id="th-m-used">今日已用（保底 + 公共池）</th>
+                <th id="th-m-base">每日保底 ($)</th>
+                <th id="th-m-cap">单日封顶 ($)</th>
+                <th id="th-m-cur">Magpie 当前限额</th>
+                <th id="th-m-tgt">预计下发限额</th>
+                <th id="th-m-act">请假 / 释放</th>
+              </tr>
+            </thead>
+            <tbody id="members-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Accounts Capacity Pool -->
+      <div class="card">
+        <div class="sec-head">
+          <div>
+            <h2 id="t-accts-title">供应商账号与周容量来源</h2>
+            <div class="sec-sub" id="t-accts-sub">自动同步自 Magpie 左侧「供应商」（如需新增或解绑账号请前往供应商页面）；订阅号支持自动反推周容量，按量/余额型供应商请直接在右侧设定每周总预算。</div>
+          </div>
+          <div class="row-inline">
+            <span class="muted" style="font-size:12px;" id="t-manual-week">手动覆盖周总预算 $</span>
+            <input id="manual-weekly" class="in-sm" type="number" min="0" step="50" placeholder="自动">
+            <button id="btn-manual-weekly" class="small" type="button">应用</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th id="th-a-on">纳入</th>
+                <th id="th-a-email">账号 / 来源</th>
+                <th id="th-a-plan">类型 / 套餐</th>
+                <th id="th-a-win">当前周期 / 余额</th>
+                <th id="th-a-spent">周期等效消耗</th>
+                <th id="th-a-cap">估算满血周容量</th>
+                <th id="th-a-ovr">手动修正 ($)</th>
+                <th id="th-a-rst">重置时间</th>
+              </tr>
+            </thead>
+            <tbody id="accounts-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Enforcement & Policy Settings -->
+      <div class="card">
+        <div class="sec-head">
+          <div>
+            <h2 id="t-set-title">控额开关与策略设置</h2>
+            <div class="sec-sub" id="t-set-sub">开启控额前自动备份原有限额；仅接管本池子对应模型前缀的日限额，与其他池子及官方规则完全隔离。</div>
+          </div>
+          <div class="row-inline">
+            <button id="btn-toggle-enable" class="primary" type="button">开启自动控额</button>
+            <button id="btn-restore" class="danger" type="button">停止并还原原有限额</button>
+            <button id="btn-delete-pool" class="danger" type="button">删除本池子</button>
+          </div>
+        </div>
+        <div class="settings-grid">
+          <div class="field">
+            <label id="t-lbl-poolname">池子名称</label>
+            <div class="row-inline">
+              <input id="cfg-pool-name" class="in-md" type="text" placeholder="例如 ChatGPT 团队池">
+              <button id="btn-rename-pool" class="small" type="button">保存名称</button>
+            </div>
+            <div class="hint" id="t-h-poolname">用于顶部多池子标签栏区分不同供应商或模型分组。</div>
+          </div>
+          <div class="field">
+            <label id="t-lbl-model">管控模型范围</label>
+            <div class="model-picker" id="model-picker">
+              <input id="cfg-model" type="hidden" value="codex/*">
+              <button id="model-trigger" class="model-trigger" type="button">
+                <span id="model-trigger-text">codex/*</span>
+                <span class="muted">▾</span>
+              </button>
+              <div id="model-popover" class="model-popover">
+                <div class="model-pop-head" id="t-model-pop-head">此额度计入的模型</div>
+                <input id="model-search" class="model-search" type="text" placeholder="搜索模型">
+                <div id="model-list" class="model-list"></div>
+              </div>
+            </div>
+            <div class="hint" id="t-h-model">下拉选择供应商全部模型或单个模型；不同池子选择不同模型范围即可同时生效、互不冲突。</div>
+          </div>
+          <div class="field">
+            <label id="t-lbl-margin">每周预留余量（防周末/应急断粮）</label>
+            <div class="row-inline">
+              <input id="cfg-margin-val" class="in-sm" type="number" min="0" step="10" value="0">
+              <select id="cfg-margin-mode">
+                <option value="usd">$ 美元（按金额）</option>
+                <option value="pct">% 百分比</option>
+              </select>
+            </div>
+            <div class="hint" id="t-h-margin">支持按固定金额（如留 $300）或按百分比（如留 10%）从周预算中预留。</div>
+          </div>
+          <div class="field">
+            <label id="t-lbl-interval">巡检周期（秒）与防抖阈值（$）</label>
+            <div class="row-inline">
+              <input id="cfg-interval" class="in-sm" type="number" min="10" max="300" step="5" value="30">
+              <span class="muted">s /</span>
+              <input id="cfg-deadband" class="in-sm" type="number" min="0.5" max="20" step="0.5" value="2">
+              <span class="muted">USD</span>
+            </div>
+            <div class="hint" id="t-h-interval">限额变化超过防抖阈值或公共池耗尽时立刻下发 Magpie。</div>
+          </div>
+          <div class="field">
+            <label id="t-lbl-webhook">公共池告警 Webhook（可选：钉钉/飞书/Slack）</label>
+            <input id="cfg-webhook" class="in-lg" type="text" placeholder="https://oapi.dingtalk.com/robot/send?access_token=...">
+            <div class="hint" id="t-h-webhook">公共池消耗达到 85% 或耗尽时每天推送一次提醒。</div>
+          </div>
+          <div class="field">
+            <label class="row-inline" style="font-weight:600; cursor:pointer;">
+              <input id="cfg-offday-base" type="checkbox">
+              <span id="t-lbl-offday">休息日 / 节假日也保留个人基础额度</span>
+            </label>
+            <div class="hint" id="t-h-offday">默认关闭：周末或节假日不预留基础额度，全员直接共用本周结转的公共池。</div>
+          </div>
+          <div class="field" style="grid-column: 1 / -1;">
+            <div class="row-inline">
+              <button id="btn-save-settings" class="primary" type="button">保存策略设置</button>
+              <span id="sync-status" class="muted" style="font-size:12px;"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3-Step Setup / New Pool Wizard Modal -->
+  <div id="wizard-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="wiz-title">新建团队弹性额度池</h2>
+        <button id="wiz-close" class="small" type="button">关闭</button>
+      </div>
+      <div class="stepper">
+        <div id="wiz-sc-1" class="step-chip active">1. 选择模型与名称</div>
+        <div id="wiz-sc-2" class="step-chip">2. 确认周预算来源</div>
+        <div id="wiz-sc-3" class="step-chip">3. 成员与初始额度</div>
+      </div>
+
+      <!-- Step 1 -->
+      <div id="wiz-step-1" style="display:grid; gap:12px;">
+        <div class="field">
+          <label id="wiz-lbl-model">选择要管控的模型 / 供应商</label>
+          <div class="model-picker" id="wiz-model-picker" style="max-width:100%;">
+            <input id="wiz-model" type="hidden" value="">
+            <button id="wiz-model-trigger" class="model-trigger" type="button">
+              <span id="wiz-model-trigger-text">请选择模型范围</span>
+              <span class="muted">▾</span>
+            </button>
+            <div id="wiz-model-popover" class="model-popover">
+              <div class="model-pop-head">此池子管控的模型范围</div>
+              <input id="wiz-model-search" class="model-search" type="text" placeholder="搜索模型或供应商">
+              <div id="wiz-model-list" class="model-list"></div>
+            </div>
+          </div>
+          <div class="hint">可为不同供应商分别建池（如 ChatGPT `codex/*`、智谱 `zhipu/*`、DeepSeek `deepseek/*`、Qwen `qwen/*`），互不冲突。</div>
+        </div>
+        <div class="field">
+          <label id="wiz-lbl-name">池子名称</label>
+          <input id="wiz-name" class="in-lg" type="text" placeholder="例如：DeepSeek 团队池">
+        </div>
+        <div id="wiz-conflict-box"></div>
+      </div>
+
+      <!-- Step 2 -->
+      <div id="wiz-step-2" class="hidden" style="display:grid; gap:12px;">
+        <div id="wiz-budget-hint" class="notice"></div>
+        <div id="wiz-accounts-wrap">
+          <div style="font-weight:600; font-size:12px; margin-bottom:6px;" id="wiz-accts-label">Magpie 已配置的该供应商账号</div>
+          <div id="wiz-accounts-list" class="wiz-list"></div>
+        </div>
+        <div class="field">
+          <label id="wiz-lbl-manual">每周总预算 $（按量/API 供应商必填；订阅号留空则自动汇总所选账号）</label>
+          <div class="row-inline">
+            <input id="wiz-manual-weekly" class="in-md" type="number" min="0" step="50" placeholder="留空自动统计">
+            <span id="wiz-auto-sum" class="muted" style="font-size:12px;"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3 -->
+      <div id="wiz-step-3" class="hidden" style="display:grid; gap:12px;">
+        <div class="notice">
+          即使某些成员的 Gateway Key 之前从未配置过官方限额，也可以直接纳入托管；停止并还原时会自动恢复为原本的无限制状态。
+        </div>
+        <div class="row-inline" style="justify-content:space-between;">
+          <div class="row-inline">
+            <label style="font-size:12px;font-weight:600;">默认每人每日保底 $</label>
+            <input id="wiz-base" class="in-sm" type="number" min="0" step="5" value="20">
+          </div>
+          <div class="row-inline">
+            <button id="wiz-sel-all" class="small" type="button">全选成员</button>
+            <button id="wiz-sel-none" class="small" type="button">全不选</button>
+          </div>
+        </div>
+        <div id="wiz-members-list" class="wiz-list"></div>
+        <label class="row-inline" style="cursor:pointer; font-size:12.5px;">
+          <input id="wiz-enable-now" type="checkbox">
+          <span>创建后立即开启自动控额（不勾选则先进入安全的「观察模式」预览计算结果）</span>
+        </label>
+      </div>
+
+      <div class="modal-foot">
+        <button id="wiz-prev" type="button" class="hidden">上一步</button>
+        <div style="margin-left:auto;" class="row-inline">
+          <button id="wiz-next" class="primary" type="button">下一步</button>
+          <button id="wiz-finish" class="primary hidden" type="button">完成创建</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    /*__TEAM_POOL_BOOT__*/
+    const params = new URLSearchParams(location.search);
+    let lang = (params.get("lang") || (navigator.language || "zh")).toLowerCase().startsWith("zh") ? "zh" : "en";
+    const theme = params.get("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    document.documentElement.dataset.theme = theme;
+
+    try {
+      const rawTok = params.get("tokens");
+      if (rawTok) {
+        const tok = JSON.parse(decodeURIComponent(escape(atob(rawTok))));
+        const root = document.documentElement.style;
+        if (tok.bg) root.setProperty("--bg", tok.bg);
+        if (tok.surface) root.setProperty("--surface", tok.surface);
+        if (tok.fg) root.setProperty("--fg", tok.fg);
+        if (tok.muted) root.setProperty("--muted", tok.muted);
+        if (tok.border) root.setProperty("--border", tok.border);
+        if (tok.accent) root.setProperty("--accent", tok.accent);
+      }
+    } catch {}
+
+    const I18N = {
+      zh: {
+        title: "团队弹性配额池",
+        observe: "观察模式（不改限额）",
+        enforce: "自动控额运行中",
+        refresh: "刷新数据",
+        sync: "立即同步限额",
+        newPool: "＋ 新建池子",
+        k1: "本周可用总预算",
+        k2: "今日全组可用预算",
+        k3: "今日公共弹性池剩余",
+        k4: "今日基础保底预留",
+        weekTitle: "本周工作日历（点击日期可切换放假 / 调休）",
+        membersTitle: "成员配额与实时状态",
+        membersSub: "每人每天优先保障自己的「每日保底」（不会被别人抢光）；用完保底后自动使用「公共弹性池」。「单日封顶」为选填项，用于防止单人把公共池一次刷爆，留空即不限制。",
+        acctsTitle: "供应商账号与周容量来源",
+        acctsSub: "自动同步自 Magpie 左侧「供应商」（如需新增或解绑账号请前往供应商页面）；订阅号支持自动反推周容量，按量/余额型供应商请直接在右侧设定每周总预算。",
+        setTitle: "控额开关与策略设置",
+        setSub: "开启控额前自动备份原有限额；仅接管本池子对应模型前缀的日限额，与其他池子及官方规则完全隔离。",
+        enableBtn: "开启自动控额",
+        disableBtn: "切回观察模式",
+        restoreBtn: "停止并还原原有限额",
+        restoreConfirm: "再点一次确认还原",
+        deletePoolBtn: "删除本池子",
+        deletePoolConfirm: "再点一次确认删除并还原限额",
+        saveSettings: "保存策略设置",
+        wdNames: ["", "周一", "周二", "周三", "周四", "周五", "周六", "周日"],
+        workday: "工作日",
+        holiday: "放假",
+        weekend: "周末",
+        makeup: "调休上班",
+        poolOk: "充裕",
+        poolLow: "紧张",
+        poolEmpty: "已耗尽",
+        autoTag: "自动统计",
+        manualTag: "手动指定",
+        st: {
+          base: ["使用基础中", "info"],
+          pool: ["使用公共池", "observe"],
+          released: ["今日已释放", "muted"],
+          base_protected: ["仅用保底中", "enforce"],
+          capped_pool_empty: ["公共池已用完", "danger"],
+          capped_max: ["已达单日封顶", "danger"],
+          unmanaged: ["未托管", "muted"],
+          disabled: ["已禁用", "muted"],
+        },
+        releaseZero: "释放今日 $0 成员",
+        releaseZeroConfirm: (n) => `再点一次确认释放 (${n}人)`,
+        releaseZeroNone: "今日没有可释放的 $0 成员",
+        releaseBtn: "释放今日",
+        undoReleaseBtn: "撤销释放",
+        releaseDone: "已将未用基础额度释放到今日公共池（明日自动恢复）",
+        undoDone: "已恢复该成员今日的基础保底额度",
+        src: { live_tier: "同套餐反推", live: "实测反推", cached: "历史缓存", plan_default: "套餐默认", manual: "手动修正", payg: "按量付费", default: "待校准" },
+        unlimited: "不限",
+        saved: "已保存并更新",
+        synced: "同步完成",
+        restored: "已还原本池子原有限额并切回观察模式",
+        deleted: "已删除池子并还原其托管的限额",
+        created: "池子已创建",
+      },
+      en: {
+        title: "Team Quota Pool",
+        observe: "Observe-Only (Dry Run)",
+        enforce: "Enforcement Active",
+        refresh: "Refresh",
+        sync: "Sync Limits Now",
+        newPool: "+ New Pool",
+        k1: "Weekly Usable Budget",
+        k2: "Today's Team Budget",
+        k3: "Shared Pool Remaining",
+        k4: "Base Quota Reserved",
+        weekTitle: "Workweek Calendar (click any day to toggle holiday / workday)",
+        membersTitle: "Members & Live Quota Allocation",
+        membersSub: "Each member's Daily Base is guaranteed; usage above base draws from the Shared Pool. Daily Max Cap is optional (leave blank for unlimited pool use).",
+        acctsTitle: "Provider Accounts & Weekly Capacity Source",
+        acctsSub: "Synced automatically from Magpie Providers (add/remove accounts in Providers). Subscriptions auto-calibrate; set weekly budget directly for pay-as-you-go providers.",
+        setTitle: "Enforcement & Policy",
+        setSub: "Backs up existing limits before first write; only manages this pool's model pattern daily rule without affecting other pools.",
+        enableBtn: "Enable Auto-Enforcement",
+        disableBtn: "Switch to Observe-Only",
+        restoreBtn: "Stop & Restore Original Limits",
+        restoreConfirm: "Click again to confirm restore",
+        deletePoolBtn: "Delete Pool",
+        deletePoolConfirm: "Click again to delete & restore",
+        saveSettings: "Save Settings",
+        wdNames: ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+        workday: "Workday",
+        holiday: "Holiday",
+        weekend: "Weekend",
+        makeup: "Workday",
+        poolOk: "Healthy",
+        poolLow: "Low",
+        poolEmpty: "Exhausted",
+        autoTag: "Auto",
+        manualTag: "Manual",
+        st: {
+          base: ["In Base", "info"],
+          pool: ["Using Pool", "observe"],
+          released: ["Released Today", "muted"],
+          base_protected: ["Base Protected", "enforce"],
+          capped_pool_empty: ["Pool Empty (Locked)", "danger"],
+          capped_max: ["At Max Cap", "danger"],
+          unmanaged: ["Unmanaged", "muted"],
+          disabled: ["Disabled", "muted"],
+        },
+        releaseZero: "Release $0 Members",
+        releaseZeroConfirm: (n) => `Click again to confirm (${n})`,
+        releaseZeroNone: "No $0 members left to release today",
+        releaseBtn: "Release Today",
+        undoReleaseBtn: "Undo",
+        releaseDone: "Released unused base into today's pool (auto-resets tomorrow)",
+        undoDone: "Restored member's base quota for today",
+        src: { live_tier: "Tier Ratio", live: "Live Ratio", cached: "Cached", plan_default: "Plan Default", manual: "Manual", payg: "Pay-as-you-go", default: "Uncalibrated" },
+        unlimited: "Unlimited",
+        saved: "Saved & recalculated",
+        synced: "Limits synced",
+        restored: "Original limits restored (Observe-Only)",
+        deleted: "Pool deleted and limits restored",
+        created: "Pool created",
+      },
+    };
+
+    let stateData = null;
+    let autoWizardShown = false;
+
+    function t(key) { return (I18N[lang] || I18N.zh)[key] || key; }
+    function fmtUsd(v) {
+      if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+      const n = Number(v);
+      return "$" + (n >= 1000 ? n.toLocaleString("en-US", { maximumFractionDigits: 0 }) : n.toFixed(2).replace(/\.00$/, ""));
+    }
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    }
+    function toast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    async function api(relPath, method = "GET", body = null) {
+      const cleanRel = relPath.replace(/^\/+/, "");
+      const headers = { "X-Team-Pool-Key": window.__TEAM_POOL_KEY__ || "" };
+      if (body !== null) headers["Content-Type"] = "application/json";
+      const init = { method, headers, body: body !== null ? JSON.stringify(body) : undefined };
+      let res = await fetch(cleanRel, init);
+      if (res.status === 404) res = await fetch("/" + cleanRel, init);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      return data;
+    }
+
+    function activePoolId() {
+      return stateData?.activePoolId || null;
+    }
+
+    function applyStaticI18n() {
+      document.getElementById("t-title").textContent = t("title");
+      document.getElementById("btn-lang").textContent = lang === "zh" ? "EN" : "中文";
+      document.getElementById("btn-refresh").textContent = t("refresh");
+      document.getElementById("btn-sync").textContent = t("sync");
+      document.getElementById("btn-new-pool").textContent = t("newPool");
+      document.getElementById("t-k1").textContent = t("k1");
+      document.getElementById("t-k2").textContent = t("k2");
+      document.getElementById("t-k3").textContent = t("k3");
+      document.getElementById("t-k4").textContent = t("k4");
+      document.getElementById("t-week-title").textContent = t("weekTitle");
+      document.getElementById("t-members-title").textContent = t("membersTitle");
+      document.getElementById("t-members-sub").textContent = t("membersSub");
+      document.getElementById("t-accts-title").textContent = t("acctsTitle");
+      document.getElementById("t-accts-sub").textContent = t("acctsSub");
+      document.getElementById("t-set-title").textContent = t("setTitle");
+      document.getElementById("t-set-sub").textContent = t("setSub");
+      document.getElementById("btn-restore").textContent = t("restoreBtn");
+      document.getElementById("btn-delete-pool").textContent = t("deletePoolBtn");
+      document.getElementById("btn-save-settings").textContent = t("saveSettings");
+      document.getElementById("btn-release-zero").textContent = t("releaseZero");
+    }
+
+    function renderPoolTabs(data) {
+      const tabsEl = document.getElementById("pool-tabs");
+      const pools = data.pools || [];
+      if (pools.length === 0) {
+        tabsEl.innerHTML = `<span class="muted" style="font-size:12px;">${lang === "zh" ? "尚未创建额度池" : "No pools configured yet"}</span>`;
+        return;
+      }
+      tabsEl.innerHTML = pools.map((p) => {
+        const active = p.id === data.activePoolId ? " active" : "";
+        const dotCls = p.poolExhausted ? "empty" : p.enabled ? "on" : "off";
+        const patLabel = p.modelPattern || (lang === "zh" ? "全部模型" : "all");
+        return `
+          <button type="button" class="pool-tab${active}" data-pool-id="${escapeHtml(p.id)}">
+            <span class="dot ${dotCls}"></span>
+            <span>${escapeHtml(p.name)}</span>
+            <span class="pool-tab-pat">${escapeHtml(patLabel)}</span>
+          </button>`;
+      }).join("");
+      tabsEl.querySelectorAll(".pool-tab").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const pid = btn.dataset.poolId;
+          if (!pid || pid === data.activePoolId) return;
+          try {
+            const next = await api("/api/pools/select", "POST", { poolId: pid });
+            render(next);
+          } catch (err) {
+            toast("Error: " + err.message);
+          }
+        });
+      });
+    }
+
+    function render(data) {
+      stateData = data;
+      applyStaticI18n();
+      renderPoolTabs(data);
+      document.getElementById("meta-time").textContent = data.localTime || "";
+
+      const emptyEl = document.getElementById("empty-state");
+      const dashEl = document.getElementById("dashboard-body");
+      const mb = document.getElementById("mode-badge");
+      const btnSync = document.getElementById("btn-sync");
+
+      if (data.needsSetup || !data.config || !data.plan) {
+        emptyEl.classList.remove("hidden");
+        dashEl.classList.add("hidden");
+        mb.className = "badge muted";
+        mb.textContent = lang === "zh" ? "待初始化" : "Setup Needed";
+        btnSync.disabled = true;
+        if (!autoWizardShown) {
+          autoWizardShown = true;
+          openWizard();
+        }
+        return;
+      }
+
+      emptyEl.classList.add("hidden");
+      dashEl.classList.remove("hidden");
+      btnSync.disabled = false;
+
+      const { config, plan, accounts } = data;
+      const cal = plan.weekCalendar;
+
+      // Top bar
+      mb.className = "badge " + (config.enabled ? "enforce" : "observe");
+      mb.textContent = config.enabled
+        ? (data.syncing ? (lang === "zh" ? "后台同步限额中…" : "Syncing limits…") : t("enforce"))
+        : t("observe");
+      document.getElementById("btn-toggle-enable").textContent = config.enabled ? t("disableBtn") : t("enableBtn");
+      document.getElementById("btn-toggle-enable").className = config.enabled ? "" : "primary";
+
+      if (data.syncing) {
+        clearTimeout(window.__syncPollTimer);
+        window.__syncPollTimer = setTimeout(() => {
+          if (!isUserEditing()) loadState(false);
+        }, 2500);
+      }
+
+      // Banners
+      const bannerBox = document.getElementById("banner-box");
+      const banners = [];
+      if (data.usageError) {
+        banners.push(`<div class="notice err">Usage read error: ${escapeHtml(data.usageError)}</div>`);
+      }
+      if (Array.isArray(data.overlaps) && data.overlaps.length > 0) {
+        const names = data.overlaps.map((o) => `「${escapeHtml(o.name)} (${escapeHtml(o.modelPattern || "全部模型")})」`).join("、");
+        banners.push(
+          lang === "zh"
+            ? `<div class="notice warn"><b>模型范围存在包含关系</b>：本池子与 ${names} 存在交集。Magpie 会同时生效多条规则（先达到哪条上限即触发限制）。</div>`
+            : `<div class="notice warn"><b>Overlapping scope</b>: This pool overlaps with ${names}. Magpie enforces all matching rules simultaneously.</div>`
+        );
+      }
+      if (plan.usableWeeklyBudget <= 0) {
+        banners.push(
+          lang === "zh"
+            ? `<div class="notice warn"><b>本池子每周总预算为 $0</b>：当前供应商没有可用的自动周容量（如按量付费/纯 API Key），请在下方账号区右上角填入「手动覆盖周总预算 $」。</div>`
+            : `<div class="notice warn"><b>Weekly budget is $0</b>: Enter a weekly budget in "Manual Weekly Budget $" below to activate allocation.</div>`
+        );
+      }
+      if (!config.enabled) {
+        banners.push(
+          lang === "zh"
+            ? `<div class="notice warn">当前池子处于 <b>观察模式</b>：已实时计算好每个人的目标限额，但尚未写入 Magpie。核对无误后点击下方「开启自动控额」即可生效（开启前会自动备份现有官方限额）。</div>`
+            : `<div class="notice warn"><b>Observe-Only mode</b>: Target limits are calculated live without modifying Magpie keys. Review below and click "Enable Auto-Enforcement" when ready.</div>`
+        );
+      } else if (plan.poolExhausted) {
+        banners.push(
+          lang === "zh"
+            ? `<div class="notice err"><b>今日公共弹性池已耗尽</b>：已用完基础额度的成员已被锁定，未用满基础额度的成员仍受保底保护可继续使用。</div>`
+            : `<div class="notice err"><b>Today's shared pool is exhausted</b>: Heavy users are locked at current spend; light users keep their guaranteed base quota.</div>`
+        );
+      }
+      bannerBox.innerHTML = banners.join("");
+
+      // KPI 1: Weekly budget
+      const isManualWeek = config.manualWeeklyBudgetUsd !== null && config.manualWeeklyBudgetUsd > 0;
+      document.getElementById("k1-tag").textContent = isManualWeek ? t("manualTag") : t("autoTag");
+      document.getElementById("k1-val").textContent = fmtUsd(plan.usableWeeklyBudget);
+      const weekSpent = plan.prevDaysSpendUsd + plan.todayTeamSpend;
+      const weekPct = plan.usableWeeklyBudget > 0 ? Math.min(100, (weekSpent / plan.usableWeeklyBudget) * 100) : 0;
+      document.getElementById("k1-sub").textContent = lang === "zh"
+        ? `本周已用 ${fmtUsd(weekSpent)} · 剩余 ${fmtUsd(plan.weekRemainingBudget)}（${cal.totalWorkdays} 工作日，日均 ${fmtUsd(plan.dailyFreshBudget)}）`
+        : `Used ${fmtUsd(weekSpent)} · Left ${fmtUsd(plan.weekRemainingBudget)} (${cal.totalWorkdays} workdays, ${fmtUsd(plan.dailyFreshBudget)}/d)`;
+      document.getElementById("k1-bar").style.width = weekPct.toFixed(1) + "%";
+
+      // KPI 2: Today total available
+      document.getElementById("k2-val").textContent = fmtUsd(plan.todayTotalBudget);
+      document.getElementById("k2-tag").textContent = plan.rolloverFromPrev > 0
+        ? (lang === "zh" ? `结转 +${fmtUsd(plan.rolloverFromPrev)}` : `Rollover +${fmtUsd(plan.rolloverFromPrev)}`)
+        : (lang === "zh" ? "无结转" : "No rollover");
+      document.getElementById("k2-sub").textContent = lang === "zh"
+        ? `今日新释放 ${fmtUsd(plan.todayFreshRelease)} + 前日结转 ${fmtUsd(plan.rolloverFromPrev)} · 今日已用 ${fmtUsd(plan.todayTeamSpend)}`
+        : `Fresh ${fmtUsd(plan.todayFreshRelease)} + Rollover ${fmtUsd(plan.rolloverFromPrev)} · Used ${fmtUsd(plan.todayTeamSpend)}`;
+      const todayPct = plan.todayTotalBudget > 0 ? Math.min(100, (plan.todayTeamSpend / plan.todayTotalBudget) * 100) : 0;
+      document.getElementById("k2-bar").style.width = todayPct.toFixed(1) + "%";
+
+      // KPI 3: Shared Pool
+      document.getElementById("k3-val").textContent = fmtUsd(plan.sharedPoolRemaining);
+      const poolPct = plan.sharedPoolInit > 0 ? Math.min(100, (plan.sharedPoolUsed / plan.sharedPoolInit) * 100) : 100;
+      const k3Tag = document.getElementById("k3-tag");
+      if (plan.poolExhausted) { k3Tag.className = "badge danger"; k3Tag.textContent = t("poolEmpty"); }
+      else if (poolPct >= 80) { k3Tag.className = "badge observe"; k3Tag.textContent = t("poolLow"); }
+      else { k3Tag.className = "badge enforce"; k3Tag.textContent = t("poolOk"); }
+      const relExtra = plan.releasedTodayTotal > 0
+        ? (lang === "zh" ? ` · 含今日释放 +${fmtUsd(plan.releasedTodayTotal)}` : ` · incl. released +${fmtUsd(plan.releasedTodayTotal)}`)
+        : "";
+      document.getElementById("k3-sub").textContent = lang === "zh"
+        ? `今日池总量 ${fmtUsd(plan.sharedPoolInit)} · 已消耗 ${fmtUsd(plan.sharedPoolUsed)} (${Math.round(poolPct)}%)${relExtra}`
+        : `Pool init ${fmtUsd(plan.sharedPoolInit)} · Used ${fmtUsd(plan.sharedPoolUsed)} (${Math.round(poolPct)}%)${relExtra}`;
+      const k3Bar = document.getElementById("k3-bar");
+      k3Bar.className = "bar-seg " + (plan.poolExhausted ? "red" : "amber");
+      k3Bar.style.width = poolPct.toFixed(1) + "%";
+
+      // KPI 4: Base reserved
+      const managedCount = plan.members.filter((m) => m.managed !== false && !m.disabled).length;
+      document.getElementById("k4-tag").textContent = lang === "zh" ? `${managedCount} 人托管` : `${managedCount} managed`;
+      document.getElementById("k4-val").textContent = fmtUsd(plan.totalBaseReserved);
+      const basePct = plan.totalBaseReserved > 0 ? Math.min(100, (plan.baseQuotaUsedTotal / plan.totalBaseReserved) * 100) : 0;
+      document.getElementById("k4-sub").textContent = lang === "zh"
+        ? `基础池已用 ${fmtUsd(plan.baseQuotaUsedTotal)} · 未用部分明日自动滚入公共池`
+        : `Base used ${fmtUsd(plan.baseQuotaUsedTotal)} · Unused rolls over tomorrow`;
+      document.getElementById("k4-bar").style.width = basePct.toFixed(1) + "%";
+
+      // Week Calendar
+      document.getElementById("week-summary").textContent = lang === "zh"
+        ? `周期 ${cal.weekStart} ~ ${cal.weekEnd} · 本周共 ${cal.totalWorkdays} 个工作日（每日释放 ${fmtUsd(plan.dailyFreshBudget)}），今日为第 ${cal.workdaysThroughToday} 个工作日`
+        : `Week ${cal.weekStart} – ${cal.weekEnd} · ${cal.totalWorkdays} workdays (${fmtUsd(plan.dailyFreshBudget)}/day), day #${cal.workdaysThroughToday}`;
+
+      const strip = document.getElementById("week-strip");
+      strip.innerHTML = cal.days.map((d) => {
+        const cls = ["day-pill", d.isWorkday ? "workday" : "off", d.isToday ? "today" : ""].join(" ");
+        const tag = d.isHoliday ? t("holiday") : d.isExtraWorkday ? t("makeup") : d.isWeekend ? t("weekend") : t("workday");
+        const tagCls = d.isWorkday ? "info" : "muted";
+        return `
+          <div class="${cls}" data-iso="${d.iso}" data-weekend="${d.isWeekend ? "1" : "0"}" data-workday="${d.isWorkday ? "1" : "0"}">
+            <div class="day-top">
+              <span>${t("wdNames")[d.weekday]} ${d.iso.slice(5)}</span>
+              <span class="badge ${tagCls}" style="padding:1px 6px;font-size:10.5px;">${tag}</span>
+            </div>
+            <div class="day-spend">${d.isFuture ? "—" : (lang === "zh" ? "已用 " : "Used ") + fmtUsd(d.spendUsd)}</div>
+          </div>`;
+      }).join("");
+
+      strip.querySelectorAll(".day-pill").forEach((el) => {
+        el.addEventListener("click", () => toggleDayWorkStatus(el.dataset.iso, el.dataset.weekend === "1", el.dataset.workday === "1"));
+      });
+
+      // Members Table
+      document.getElementById("bulk-base").value = config.defaultBaseQuotaUsd ?? 40;
+      document.getElementById("global-cap").value = config.globalMaxCapUsd ?? "";
+
+      const sortedMembers = [...plan.members].sort((a, b) => (b.todaySpendUsd || 0) - (a.todaySpendUsd || 0));
+      const mBody = document.getElementById("members-tbody");
+      mBody.innerHTML = sortedMembers.map((m) => {
+        const [stLabel, stCls] = t("st")[m.status] || [m.status, "muted"];
+        const totalBarDenom = Math.max(m.effectiveBaseUsd || 1, m.todaySpendUsd || 1);
+        const baseW = Math.min(100, (m.baseUsedUsd / totalBarDenom) * 100);
+        const poolW = Math.min(100 - baseW, (m.poolUsedUsd / totalBarDenom) * 100);
+        const otherBadge = m.hasOtherOfficialRules
+          ? ` <span class="badge muted" title="${escapeHtml((m.otherRulesSummary || []).join(", "))}">+${m.otherRulesSummary.length}</span>`
+          : "";
+        const canRelease = m.managed !== false && !m.disabled && plan.applyBaseToday && ((m.baseQuotaUsd || 0) - m.todaySpendUsd > 0.01);
+        const relCell = m.releasedToday
+          ? `<button type="button" class="small m-rel" data-next="0">${t("undoReleaseBtn")}${m.releasedUsd > 0 ? " (+" + fmtUsd(m.releasedUsd) + ")" : ""}</button>`
+          : canRelease
+            ? `<button type="button" class="small m-rel" data-next="1">${t("releaseBtn")}</button>`
+            : `<span class="muted">—</span>`;
+        return `
+          <tr data-key-id="${escapeHtml(m.id)}">
+            <td><input type="checkbox" class="m-managed" ${m.managed !== false ? "checked" : ""} ${m.disabled ? "disabled" : ""}></td>
+            <td><b>${escapeHtml(m.name)}</b>${otherBadge}</td>
+            <td><span class="badge ${stCls}">${stLabel}</span></td>
+            <td class="num">
+              <span class="mini-bar"><span class="bar-seg blue" style="width:${baseW}%"></span><span class="bar-seg amber" style="width:${poolW}%"></span></span>
+              <b>${fmtUsd(m.todaySpendUsd)}</b>
+              <span class="muted">(${fmtUsd(m.baseUsedUsd)} + ${fmtUsd(m.poolUsedUsd)})</span>
+            </td>
+            <td><input type="number" class="in-sm m-base" min="0" step="5" value="${m.baseQuotaUsd ?? 40}" ${m.managed === false ? "disabled" : ""}></td>
+            <td><input type="number" class="in-sm m-cap" min="0" step="10" placeholder="${t("unlimited")}" value="${m.maxCapUsd ?? ""}" ${m.managed === false ? "disabled" : ""}></td>
+            <td class="num">${m.currentMagpieLimitUsd !== null ? fmtUsd(m.currentMagpieLimitUsd) : '<span class="muted">—</span>'}</td>
+            <td class="num"><b>${m.targetDailyLimitUsd !== null ? fmtUsd(m.targetDailyLimitUsd) : '<span class="muted">—</span>'}</b></td>
+            <td class="num">${relCell}</td>
+          </tr>`;
+      }).join("");
+
+      mBody.querySelectorAll("tr").forEach((tr) => {
+        const keyId = tr.dataset.keyId;
+        tr.querySelector(".m-managed")?.addEventListener("change", (e) => updateMember(keyId, { managed: e.target.checked }));
+        tr.querySelector(".m-base")?.addEventListener("change", (e) => updateMember(keyId, { baseQuotaUsd: e.target.value }));
+        tr.querySelector(".m-cap")?.addEventListener("change", (e) => updateMember(keyId, { maxCapUsd: e.target.value }));
+        tr.querySelector(".m-rel")?.addEventListener("click", async (e) => {
+          const next = e.currentTarget.dataset.next === "1";
+          try {
+            const resData = await api("/api/member/release-today", "POST", { poolId: activePoolId(), keyId, released: next });
+            render(resData);
+            toast(next ? t("releaseDone") : t("undoDone"));
+          } catch (err) {
+            toast("Error: " + err.message);
+          }
+        });
+      });
+
+      // Accounts Table (supports subscription, balance, and api_key rows)
+      document.getElementById("manual-weekly").value = config.manualWeeklyBudgetUsd ?? "";
+      const aBody = document.getElementById("accounts-tbody");
+      if (!accounts || accounts.length === 0) {
+        aBody.innerHTML = `<tr><td colspan="8" class="muted" style="text-align:center;padding:16px;">${
+          lang === "zh"
+            ? "未检测到该供应商的订阅账号，请在右上角「手动覆盖周总预算 $」直接设定每周预算。"
+            : "No subscription accounts detected for this provider. Set a manual weekly budget above."
+        }</td></tr>`;
+      } else {
+        aBody.innerHTML = accounts.map((a) => {
+          const srcText = t("src")[a.capacitySource] || a.capacitySource;
+          const isSub = !a.accountType || a.accountType === "subscription";
+          const isBal = a.accountType === "balance";
+          const planBadge = isBal
+            ? `<span class="badge observe">${lang === "zh" ? "余额按量" : "Balance"}</span>`
+            : a.accountType === "api_key"
+              ? `<span class="badge muted">${lang === "zh" ? "按量 API" : "API Key"}</span>`
+              : `<span class="badge ${a.plan === "free" ? "muted" : "info"}">${escapeHtml(a.plan)}</span>`;
+          const winCell = isSub
+            ? `${a.usedPct !== null ? a.usedPct + "%" : "—"} <span class="muted">(${escapeHtml(a.windowName)})</span>`
+            : isBal
+              ? `<b>${escapeHtml(a.balanceText || "—")}</b> <span class="muted">${lang === "zh" ? "当前余额" : "balance"}</span>`
+              : `<span class="muted">${lang === "zh" ? "无周订阅窗口" : "No weekly window"}</span>`;
+          const resetLocal = a.resetsAt ? new Date(a.resetsAt).toLocaleString(lang === "zh" ? "zh-CN" : "en-US", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+          return `
+            <tr data-acct-id="${escapeHtml(a.id)}">
+              <td><input type="checkbox" class="a-sel" ${a.selected ? "checked" : ""}></td>
+              <td><b>${escapeHtml(a.email)}</b></td>
+              <td>${planBadge}</td>
+              <td class="num">${winCell}</td>
+              <td class="num">${isSub ? fmtUsd(a.spentInWindow) : '<span class="muted">—</span>'}</td>
+              <td class="num"><b>${fmtUsd(a.effectiveCapacityUsd)}</b> <span class="badge muted">${srcText}</span></td>
+              <td>
+                <div class="row-inline" style="gap:4px;flex-wrap:nowrap;">
+                  <input type="number" class="in-sm a-ovr" min="0" step="50" placeholder="${isSub ? (lang === "zh" ? "自动" : "Auto") : (lang === "zh" ? "填周预算" : "Weekly $")}" value="${a.manualOverride ?? ""}">
+                  ${a.manualOverride !== null ? `<button type="button" class="small a-ovr-clear">${lang === "zh" ? "恢复自动" : "Auto"}</button>` : ""}
+                </div>
+              </td>
+              <td class="num muted">${resetLocal}</td>
+            </tr>`;
+        }).join("");
+
+        aBody.querySelectorAll("tr").forEach((tr) => {
+          const acctId = tr.dataset.acctId;
+          tr.querySelector(".a-sel")?.addEventListener("change", () => saveAccountSelections());
+          tr.querySelector(".a-ovr")?.addEventListener("change", (e) => {
+            const ovr = { ...(stateData.config.accountCapacityOverrides || {}) };
+            if (e.target.value === "") delete ovr[acctId];
+            else ovr[acctId] = Number(e.target.value);
+            saveConfig({ accountCapacityOverrides: ovr });
+          });
+          tr.querySelector(".a-ovr-clear")?.addEventListener("click", () => {
+            const ovr = { ...(stateData.config.accountCapacityOverrides || {}) };
+            delete ovr[acctId];
+            saveConfig({ accountCapacityOverrides: ovr });
+          });
+        });
+      }
+
+      // Settings
+      document.getElementById("cfg-pool-name").value = data.poolName || "";
+      const currentPat = config.modelPattern ?? "";
+      document.getElementById("cfg-model").value = currentPat;
+      renderModelPickerInto("model", data.modelOptions || [], currentPat, "", (val) => {
+        document.getElementById("cfg-model").value = val;
+      });
+      const marginMode = config.safetyMarginMode === "pct" ? "pct" : "usd";
+      document.getElementById("cfg-margin-mode").value = marginMode;
+      document.getElementById("cfg-margin-val").value = marginMode === "pct" ? (config.safetyMarginPct ?? 0) : (config.safetyMarginUsd ?? 0);
+      document.getElementById("cfg-margin-val").step = marginMode === "pct" ? "1" : "10";
+      document.getElementById("cfg-interval").value = config.syncIntervalSec ?? 30;
+      document.getElementById("cfg-deadband").value = config.syncDeadbandUsd ?? 2;
+      document.getElementById("cfg-webhook").value = config.webhookUrl || "";
+      document.getElementById("cfg-offday-base").checked = Boolean(config.reserveBaseOnOffDays);
+      document.getElementById("btn-restore").disabled = data.backupCount === 0;
+      document.getElementById("sync-status").textContent = data.backupCount > 0
+        ? (lang === "zh" ? `已备份 ${data.backupCount} 把 Key 的原有限额` : `${data.backupCount} key backups stored`)
+        : "";
+    }
+
+    function isUserEditing() {
+      const a = document.activeElement;
+      if (document.getElementById("wizard-modal")?.classList.contains("open")) return true;
+      if (document.getElementById("model-popover")?.classList.contains("open")) return true;
+      return Boolean(a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT"));
+    }
+
+    // Reusable searchable Model Picker (powers both Settings and Wizard Step 1)
+    function renderModelPickerInto(prefix, options, selectedValue, filterText, onSelect) {
+      const trigText = document.getElementById(`${prefix}-trigger-text`);
+      const listEl = document.getElementById(`${prefix}-list`);
+      const pop = document.getElementById(`${prefix}-popover`);
+      const searchEl = document.getElementById(`${prefix}-search`);
+
+      const matchCur = options.find((o) => o.value === selectedValue);
+      if (trigText) {
+        if (matchCur) {
+          const lbl = lang === "zh" ? matchCur.labelZh : matchCur.labelEn;
+          trigText.textContent = matchCur.value ? `${lbl} (${matchCur.value})` : lbl;
+        } else {
+          trigText.textContent = selectedValue || (lang === "zh" ? "全部模型" : "All Models");
+        }
+      }
+
+      const q = String(filterText || "").trim().toLowerCase();
+      const filtered = options.filter((o) => {
+        if (!q) return true;
+        return (
+          String(o.value).toLowerCase().includes(q) ||
+          String(o.labelZh).toLowerCase().includes(q) ||
+          String(o.labelEn).toLowerCase().includes(q) ||
+          String(o.sub).toLowerCase().includes(q)
+        );
+      });
+
+      let rowsHtml = filtered.map((o) => {
+        const lbl = lang === "zh" ? o.labelZh : o.labelEn;
+        const active = o.value === selectedValue ? " active" : "";
+        return `
+          <button type="button" class="model-opt${active}" data-val="${escapeHtml(o.value)}">
+            <span class="model-opt-title">${escapeHtml(lbl)}</span>
+            ${o.sub ? `<span class="model-opt-sub">${escapeHtml(o.sub)}</span>` : ""}
+          </button>`;
+      }).join("");
+      const rawQuery = String(filterText || "").trim();
+      if (rawQuery && !options.some((o) => o.value === rawQuery)) {
+        rowsHtml += `
+          <button type="button" class="model-opt" data-val="${escapeHtml(rawQuery)}">
+            <span class="model-opt-title">${lang === "zh" ? "使用自定义匹配规则" : "Use custom pattern"}</span>
+            <span class="model-opt-sub">${escapeHtml(rawQuery)}</span>
+          </button>`;
+      }
+      listEl.innerHTML = rowsHtml || `<div style="padding:10px;font-size:12px;color:var(--muted);">${lang === "zh" ? "无匹配模型" : "No matching models"}</div>`;
+
+      listEl.querySelectorAll(".model-opt").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const val = btn.dataset.val ?? "";
+          pop.classList.remove("open");
+          searchEl.value = "";
+          onSelect(val);
+          renderModelPickerInto(prefix, options, val, "", onSelect);
+        });
+      });
+    }
+
+    function wireModelPicker(prefix, getHiddenId, onSelect) {
+      document.getElementById(`${prefix}-trigger`).addEventListener("click", (e) => {
+        e.stopPropagation();
+        const pop = document.getElementById(`${prefix}-popover`);
+        const willOpen = !pop.classList.contains("open");
+        pop.classList.toggle("open", willOpen);
+        if (willOpen) {
+          const search = document.getElementById(`${prefix}-search`);
+          search.value = "";
+          renderModelPickerInto(prefix, stateData?.modelOptions || [], document.getElementById(getHiddenId).value, "", onSelect);
+          search.focus();
+        }
+      });
+      document.getElementById(`${prefix}-search`).addEventListener("input", (e) => {
+        renderModelPickerInto(prefix, stateData?.modelOptions || [], document.getElementById(getHiddenId).value, e.target.value, onSelect);
+      });
+    }
+
+    wireModelPicker("model", "cfg-model", (val) => {
+      document.getElementById("cfg-model").value = val;
+    });
+
+    document.addEventListener("click", (e) => {
+      for (const [pickerId, popId] of [["model-picker", "model-popover"], ["wiz-model-picker", "wiz-model-popover"]]) {
+        const picker = document.getElementById(pickerId);
+        if (picker && !picker.contains(e.target)) {
+          document.getElementById(popId)?.classList.remove("open");
+        }
+      }
+    });
+
+    // --- Setup / New Pool 3-Step Wizard ---
+    let wizStep = 1;
+    let wizPreview = null;
+    let wizNameTouched = false;
+
+    function suggestPoolName(pat) {
+      const opts = stateData?.modelOptions || [];
+      const found = opts.find((o) => o.value === pat);
+      if (!pat) return "全模型团队池";
+      if (found && found.isProviderAll) {
+        return found.labelZh.replace(/的全部模型$/, "").trim() + " 团队池";
+      }
+      return `${pat} 团队池`;
+    }
+
+    function pickDefaultWizardPattern() {
+      const used = new Set((stateData?.pools || []).map((p) => p.modelPattern));
+      const opts = stateData?.modelOptions || [];
+      // Prefer an unused provider-wide option (codex/*, zhipu/*, deepseek/*, qwen/*), else ""
+      const provAll = opts.find((o) => o.isProviderAll && !used.has(o.value));
+      if (provAll) return provAll.value;
+      if (!used.has("")) return "";
+      const anyUnused = opts.find((o) => !used.has(o.value));
+      return anyUnused ? anyUnused.value : "";
+    }
+
+    async function refreshWizardPreview(pat) {
+      const box = document.getElementById("wiz-conflict-box");
+      box.innerHTML = `<div class="muted" style="font-size:12px;">正在检测该模型范围与供应商账号…</div>`;
+      try {
+        wizPreview = await api(`/api/wizard/preview?modelPattern=${encodeURIComponent(pat)}`);
+        const c = wizPreview.conflict || {};
+        if (c.exact) {
+          box.innerHTML = `<div class="notice err">已存在相同模型规则的池子「${escapeHtml(c.exact.name)}」，请选择其他模型范围或直接编辑原池子。</div>`;
+          document.getElementById("wiz-next").disabled = true;
+        } else if (Array.isArray(c.overlaps) && c.overlaps.length > 0) {
+          const ns = c.overlaps.map((o) => `「${escapeHtml(o.name)} (${escapeHtml(o.modelPattern || "全部模型")})」`).join("、");
+          box.innerHTML = `<div class="notice warn">提示：与现有池子 ${ns} 存在模型包含关系。创建后两条规则会同时生效（先到哪条上限就按哪条限制）。</div>`;
+          document.getElementById("wiz-next").disabled = false;
+        } else {
+          box.innerHTML = `<div class="notice">该模型范围与现有池子无冲突，可独立控额。</div>`;
+          document.getElementById("wiz-next").disabled = false;
+        }
+      } catch (err) {
+        box.innerHTML = `<div class="notice err">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
+    function renderWizardStep2() {
+      const p = wizPreview;
+      const hint = document.getElementById("wiz-budget-hint");
+      const list = document.getElementById("wiz-accounts-list");
+      const manualInput = document.getElementById("wiz-manual-weekly");
+      const autoSumEl = document.getElementById("wiz-auto-sum");
+      if (!p) return;
+
+      const subAccts = (p.accounts || []).filter((a) => a.accountType === "subscription");
+      if (subAccts.length > 0) {
+        hint.className = "notice";
+        hint.innerHTML = `检测到 <b>${subAccts.length}</b> 个订阅周期账号，勾选即可自动汇总每周总容量（也可在下方手动覆盖周预算）。`;
+        manualInput.placeholder = "留空则按勾选订阅号自动汇总";
+        autoSumEl.textContent = `当前勾选自动汇总约 ${fmtUsd(p.autoWeeklyBudgetUsd)}/周`;
+      } else {
+        hint.className = "notice warn";
+        hint.innerHTML = `当前供应商为 <b>按量付费 / API Key 模式</b>（无 7 天订阅窗口），请在下方直接填入该池子每周计划总预算（美元）。`;
+        manualInput.placeholder = "例如：200";
+        if (!manualInput.value) manualInput.value = "200";
+        autoSumEl.textContent = "按量供应商需填写周总预算";
+      }
+
+      if (!p.accounts || p.accounts.length === 0) {
+        list.innerHTML = `<div class="muted" style="padding:6px;">Magpie 中未读取到该供应商的额度记录，请直接在下方填写每周总预算。</div>`;
+      } else {
+        list.innerHTML = p.accounts.map((a) => {
+          const isSub = a.accountType === "subscription";
+          const right = isSub
+            ? `<span class="badge info">${escapeHtml(a.plan)}</span> <b>${fmtUsd(a.effectiveCapacityUsd)}/周</b>`
+            : a.accountType === "balance"
+              ? `<span class="badge observe">余额 ${escapeHtml(a.balanceText || "—")}</span>`
+              : `<span class="badge muted">API Key (按量)</span>`;
+          return `
+            <label class="wiz-row" style="cursor:pointer;">
+              <span class="row-inline">
+                <input type="checkbox" class="wiz-acct-cb" value="${escapeHtml(a.id)}" ${a.selected ? "checked" : ""} ${!isSub ? "disabled" : ""}>
+                <b>${escapeHtml(a.email)}</b>
+              </span>
+              <span class="row-inline">${right}</span>
+            </label>`;
+        }).join("");
+      }
+    }
+
+    function renderWizardStep3() {
+      const list = document.getElementById("wiz-members-list");
+      const keys = wizPreview?.gatewayKeysSummary || stateData?.gatewayKeysSummary || [];
+      if (keys.length === 0) {
+        list.innerHTML = `<div class="muted" style="padding:6px;">Magpie 中暂无网关密钥，创建后在「网关」添加密钥时会自动纳入。</div>`;
+        return;
+      }
+      list.innerHTML = keys.map((k) => {
+        const ruleBadge = k.hasAnyLimit
+          ? `<span class="badge info">${escapeHtml(k.existingRulesSummary.join(" · "))}</span>`
+          : `<span class="badge muted">原无限额</span>`;
+        return `
+          <label class="wiz-row" style="cursor:pointer;">
+            <span class="row-inline">
+              <input type="checkbox" class="wiz-mem-cb" value="${escapeHtml(k.id)}" ${k.disabled ? "disabled" : "checked"}>
+              <b>${escapeHtml(k.name)}</b>
+              ${k.disabled ? '<span class="badge muted">已禁用</span>' : ""}
+            </span>
+            <span>${ruleBadge}</span>
+          </label>`;
+      }).join("");
+    }
+
+    function updateWizardStepUI() {
+      for (const n of [1, 2, 3]) {
+        document.getElementById(`wiz-step-${n}`).classList.toggle("hidden", wizStep !== n);
+        const chip = document.getElementById(`wiz-sc-${n}`);
+        chip.className = "step-chip" + (wizStep === n ? " active" : wizStep > n ? " done" : "");
+      }
+      document.getElementById("wiz-prev").classList.toggle("hidden", wizStep === 1);
+      document.getElementById("wiz-next").classList.toggle("hidden", wizStep === 3);
+      document.getElementById("wiz-finish").classList.toggle("hidden", wizStep !== 3);
+      if (wizStep === 2) renderWizardStep2();
+      if (wizStep === 3) renderWizardStep3();
+    }
+
+    async function openWizard() {
+      wizStep = 1;
+      wizNameTouched = false;
+      const defaultPat = pickDefaultWizardPattern();
+      document.getElementById("wiz-model").value = defaultPat;
+      document.getElementById("wiz-name").value = suggestPoolName(defaultPat);
+      document.getElementById("wiz-manual-weekly").value = "";
+      document.getElementById("wiz-base").value = "20";
+      document.getElementById("wiz-enable-now").checked = false;
+      renderModelPickerInto("wiz-model", stateData?.modelOptions || [], defaultPat, "", (val) => {
+        document.getElementById("wiz-model").value = val;
+        if (!wizNameTouched) document.getElementById("wiz-name").value = suggestPoolName(val);
+        refreshWizardPreview(val);
+      });
+      document.getElementById("wizard-modal").classList.add("open");
+      document.body.style.overflow = "hidden";
+      updateWizardStepUI();
+      await refreshWizardPreview(defaultPat);
+    }
+
+    function closeWizard() {
+      document.getElementById("wizard-modal").classList.remove("open");
+      document.body.style.overflow = "";
+    }
+
+    wireModelPicker("wiz-model", "wiz-model", (val) => {
+      document.getElementById("wiz-model").value = val;
+      if (!wizNameTouched) document.getElementById("wiz-name").value = suggestPoolName(val);
+      refreshWizardPreview(val);
+    });
+    document.getElementById("wiz-name").addEventListener("input", () => { wizNameTouched = true; });
+    document.getElementById("btn-new-pool").addEventListener("click", openWizard);
+    document.getElementById("btn-empty-start").addEventListener("click", openWizard);
+    document.getElementById("wiz-close").addEventListener("click", closeWizard);
+    document.getElementById("wizard-modal").addEventListener("click", (e) => {
+      if (e.target === e.currentTarget) closeWizard();
+    });
+    document.getElementById("wiz-prev").addEventListener("click", () => {
+      if (wizStep > 1) { wizStep--; updateWizardStepUI(); }
+    });
+    document.getElementById("wiz-next").addEventListener("click", () => {
+      if (wizStep === 1 && wizPreview?.conflict?.exact) return;
+      if (wizStep < 3) { wizStep++; updateWizardStepUI(); }
+    });
+    document.getElementById("wiz-sel-all").addEventListener("click", () => {
+      document.querySelectorAll(".wiz-mem-cb:not(:disabled)").forEach((el) => { el.checked = true; });
+    });
+    document.getElementById("wiz-sel-none").addEventListener("click", () => {
+      document.querySelectorAll(".wiz-mem-cb:not(:disabled)").forEach((el) => { el.checked = false; });
+    });
+    document.getElementById("wiz-finish").addEventListener("click", async () => {
+      const btn = document.getElementById("wiz-finish");
+      btn.disabled = true;
+      try {
+        const selectedAccounts = [];
+        document.querySelectorAll(".wiz-acct-cb:checked").forEach((el) => selectedAccounts.push(el.value));
+        const managedKeyIds = [];
+        document.querySelectorAll(".wiz-mem-cb:checked").forEach((el) => managedKeyIds.push(el.value));
+        const rawManual = document.getElementById("wiz-manual-weekly").value.trim();
+        const data = await api("/api/pools", "POST", {
+          name: document.getElementById("wiz-name").value.trim(),
+          modelPattern: document.getElementById("wiz-model").value.trim(),
+          selectedAccounts,
+          manualWeeklyBudgetUsd: rawManual === "" ? null : Number(rawManual),
+          defaultBaseQuotaUsd: Number(document.getElementById("wiz-base").value) || 0,
+          managedKeyIds,
+          enabled: document.getElementById("wiz-enable-now").checked,
+        });
+        closeWizard();
+        render(data);
+        toast(t("created"));
+      } catch (err) {
+        toast("Error: " + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // --- Dashboard Actions ---
+    async function loadState(refresh = false) {
+      try {
+        const pid = activePoolId();
+        const qs = new URLSearchParams();
+        if (refresh) qs.set("refresh", "1");
+        if (pid) qs.set("poolId", pid);
+        const qStr = qs.toString();
+        const data = await api(`/api/state${qStr ? "?" + qStr : ""}`);
+        render(data);
+      } catch (err) {
+        toast("Error: " + err.message);
+      }
+    }
+
+    async function saveConfig(patch) {
+      try {
+        const data = await api("/api/config", "POST", { poolId: activePoolId(), ...patch });
+        render(data);
+        toast(t("saved"));
+      } catch (err) {
+        toast("Error: " + err.message);
+      }
+    }
+
+    async function updateMember(keyId, patch) {
+      try {
+        const data = await api("/api/member", "POST", { poolId: activePoolId(), keyId, ...patch });
+        render(data);
+        toast(t("saved"));
+      } catch (err) {
+        toast("Error: " + err.message);
+      }
+    }
+
+    function toggleDayWorkStatus(iso, isWeekend, currentlyWorkday) {
+      const holidays = new Set(stateData.config.holidays || []);
+      const extraWorkdays = new Set(stateData.config.extraWorkdays || []);
+      if (!isWeekend) {
+        if (currentlyWorkday) holidays.add(iso);
+        else holidays.delete(iso);
+      } else {
+        if (currentlyWorkday) extraWorkdays.delete(iso);
+        else extraWorkdays.add(iso);
+      }
+      saveConfig({ holidays: [...holidays], extraWorkdays: [...extraWorkdays] });
+    }
+
+    function saveAccountSelections() {
+      const selected = [];
+      document.querySelectorAll("#accounts-tbody tr").forEach((tr) => {
+        if (tr.querySelector(".a-sel")?.checked) selected.push(tr.dataset.acctId);
+      });
+      saveConfig({ selectedAccounts: selected });
+    }
+
+    document.getElementById("btn-lang").addEventListener("click", () => {
+      lang = lang === "zh" ? "en" : "zh";
+      if (stateData) render(stateData);
+    });
+    document.getElementById("btn-refresh").addEventListener("click", () => loadState(true));
+    document.getElementById("btn-sync").addEventListener("click", async () => {
+      try {
+        const data = await api("/api/sync", "POST", { poolId: activePoolId() });
+        render(data);
+        toast(t("synced"));
+      } catch (err) {
+        toast("Error: " + err.message);
+      }
+    });
+
+    // Two-click confirmation helpers (sandbox-safe, no window.confirm)
+    let releaseZeroArmedUntil = 0, releaseZeroTimer = null;
+    document.getElementById("btn-release-zero").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const candidates = (stateData?.plan?.members || []).filter(
+        (m) => m.managed !== false && !m.disabled && !m.releasedToday && m.todaySpendUsd <= 0.005 && (m.baseQuotaUsd || 0) > 0
+      );
+      if (candidates.length === 0) { toast(t("releaseZeroNone")); return; }
+      const now = Date.now();
+      if (now > releaseZeroArmedUntil) {
+        releaseZeroArmedUntil = now + 5000;
+        btn.classList.add("primary");
+        btn.textContent = t("releaseZeroConfirm")(candidates.length);
+        clearTimeout(releaseZeroTimer);
+        releaseZeroTimer = setTimeout(() => { releaseZeroArmedUntil = 0; btn.classList.remove("primary"); btn.textContent = t("releaseZero"); }, 5000);
+        return;
+      }
+      clearTimeout(releaseZeroTimer); releaseZeroArmedUntil = 0;
+      btn.classList.remove("primary"); btn.textContent = t("releaseZero");
+      try {
+        const data = await api("/api/members/release-zero", "POST", { poolId: activePoolId() });
+        render(data);
+        toast(t("releaseDone"));
+      } catch (err) { toast("Error: " + err.message); }
+    });
+
+    document.getElementById("btn-bulk-base").addEventListener("click", async () => {
+      try {
+        const v = Number(document.getElementById("bulk-base").value);
+        const data = await api("/api/members/batch", "POST", { poolId: activePoolId(), defaultBaseQuotaUsd: v });
+        render(data); toast(t("saved"));
+      } catch (err) { toast("Error: " + err.message); }
+    });
+    document.getElementById("btn-global-cap").addEventListener("click", async () => {
+      try {
+        const raw = document.getElementById("global-cap").value;
+        const data = await api("/api/members/batch", "POST", { poolId: activePoolId(), globalMaxCapUsd: raw === "" ? null : Number(raw) });
+        render(data); toast(t("saved"));
+      } catch (err) { toast("Error: " + err.message); }
+    });
+    document.getElementById("btn-manual-weekly").addEventListener("click", () => {
+      const raw = document.getElementById("manual-weekly").value;
+      saveConfig({ manualWeeklyBudgetUsd: raw === "" ? null : Number(raw) });
+    });
+    document.getElementById("btn-toggle-enable").addEventListener("click", () => {
+      saveConfig({ enabled: !stateData?.config?.enabled });
+    });
+    document.getElementById("btn-rename-pool").addEventListener("click", async () => {
+      try {
+        const name = document.getElementById("cfg-pool-name").value.trim();
+        const data = await api("/api/pools/rename", "POST", { poolId: activePoolId(), name });
+        render(data); toast(t("saved"));
+      } catch (err) { toast("Error: " + err.message); }
+    });
+
+    let restoreArmedUntil = 0, restoreTimer = null;
+    document.getElementById("btn-restore").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const now = Date.now();
+      if (now > restoreArmedUntil) {
+        restoreArmedUntil = now + 5000;
+        btn.textContent = t("restoreConfirm");
+        clearTimeout(restoreTimer);
+        restoreTimer = setTimeout(() => { restoreArmedUntil = 0; btn.textContent = t("restoreBtn"); }, 5000);
+        return;
+      }
+      clearTimeout(restoreTimer); restoreArmedUntil = 0; btn.textContent = t("restoreBtn");
+      try {
+        const data = await api("/api/restore", "POST", { poolId: activePoolId() });
+        render(data); toast(t("restored"));
+      } catch (err) { toast("Error: " + err.message); }
+    });
+
+    let deleteArmedUntil = 0, deleteTimer = null;
+    document.getElementById("btn-delete-pool").addEventListener("click", async (e) => {
+      const btn = e.currentTarget;
+      const now = Date.now();
+      if (now > deleteArmedUntil) {
+        deleteArmedUntil = now + 5000;
+        btn.textContent = t("deletePoolConfirm");
+        clearTimeout(deleteTimer);
+        deleteTimer = setTimeout(() => { deleteArmedUntil = 0; btn.textContent = t("deletePoolBtn"); }, 5000);
+        return;
+      }
+      clearTimeout(deleteTimer); deleteArmedUntil = 0; btn.textContent = t("deletePoolBtn");
+      try {
+        const data = await api("/api/pools/delete", "POST", { poolId: activePoolId() });
+        render(data); toast(t("deleted"));
+      } catch (err) { toast("Error: " + err.message); }
+    });
+
+    document.getElementById("cfg-margin-mode").addEventListener("change", (e) => {
+      const mode = e.target.value;
+      const inp = document.getElementById("cfg-margin-val");
+      inp.step = mode === "pct" ? "1" : "10";
+      if (stateData?.config) {
+        inp.value = mode === "pct" ? (stateData.config.safetyMarginPct ?? 0) : (stateData.config.safetyMarginUsd ?? 0);
+      }
+    });
+    document.getElementById("btn-save-settings").addEventListener("click", () => {
+      const marginMode = document.getElementById("cfg-margin-mode").value === "pct" ? "pct" : "usd";
+      const marginVal = Math.max(0, Number(document.getElementById("cfg-margin-val").value) || 0);
+      saveConfig({
+        modelPattern: document.getElementById("cfg-model").value.trim(),
+        safetyMarginMode: marginMode,
+        safetyMarginUsd: marginMode === "usd" ? marginVal : (stateData?.config?.safetyMarginUsd ?? 0),
+        safetyMarginPct: marginMode === "pct" ? Math.min(50, marginVal) : (stateData?.config?.safetyMarginPct ?? 0),
+        syncIntervalSec: Number(document.getElementById("cfg-interval").value) || 30,
+        syncDeadbandUsd: Number(document.getElementById("cfg-deadband").value) || 2,
+        webhookUrl: document.getElementById("cfg-webhook").value.trim(),
+        reserveBaseOnOffDays: document.getElementById("cfg-offday-base").checked,
+      });
+    });
+
+    loadState(false);
+    setInterval(() => {
+      if (!isUserEditing()) loadState(false);
+    }, 20000);
+  </script>
+</body>
+</html>
