@@ -15,6 +15,9 @@ A **Magpie** (`yetone/magpie`) page plugin for **multi-pool team shared quota ma
 - **All-Provider Capacity Calibration**
   - **Subscription accounts** (ChatGPT Pro/ProLite/Plus, Claude, Zhipu GLM Plan, etc.): uses **pooled tier calibration** so accounts on the same plan share a stable, low-noise weekly USD estimate, with per-account manual override and one-click reset to auto.
   - **Pay-as-you-go / balance / API-key providers** (DeepSeek, Qwen, etc.): displays live balance reference (when available) and lets you set a weekly USD budget directly.
+- **Reset-Aligned Live Remaining (Dual Budget Modes)**
+  - **Reset-Aligned Mode (default for subscriptions)**: allocates daily budget directly from each selected subscription account's real upstream remaining quota (`100% - used%`) divided by remaining workdays until its own reset timestamp (reconstructing start-of-day remaining so today's budget never drifts mid-day) — stays accurate even for mid-week installs, staggered account reset dates, or external web usage.
+  - **Calendar-Week Mode**: splits a fixed Monday–Sunday weekly budget with cumulative rollover, ideal for pay-as-you-go or manually budgeted pools.
 - **Holiday-Aware Workweek Calendar**
   Splits the weekly budget across actual workdays (e.g., 4 workdays during a holiday week instead of 5). Click any Mon–Sun tile to toggle a holiday or makeup workday.
 - **Guaranteed Daily Base + Shared Overflow Pool + Daily Rollover**

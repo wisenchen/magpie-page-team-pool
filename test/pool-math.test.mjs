@@ -4,6 +4,7 @@ import {
   buildWeekCalendar,
   calibrateAccounts,
   computeTeamPoolPlan,
+  countRemainingWorkdaysUntilReset,
 } from "../lib/pool-math.mjs";
 
 test("workweek calendar handles holiday override (4-day New Year week)", () => {
@@ -200,6 +201,77 @@ test("weekly safety reserve supports fixed USD amount as well as percentage", ()
   assert.equal(planPct.reservedSafetyUsd, 500);
   assert.equal(planPct.usableWeeklyBudget, 4500);
   assert.equal(planPct.dailyFreshBudget, 900);
+});
+
+test("countRemainingWorkdaysUntilReset handles morning vs afternoon resets and holidays", () => {
+  // Tuesday 2026-12-29, Friday 2027-01-01 is holiday.
+  // Account resets Monday 2027-01-04 08:12 Asia/Shanghai (= 00:12Z): morning reset belongs to NEXT cycle -> Tue, Wed, Thu = 3 workdays
+  const monMorning = countRemainingWorkdaysUntilReset({
+    todayIso: "2026-12-29",
+    resetsAt: "2027-01-04T00:12:00Z",
+    timeZone: "Asia/Shanghai",
+    holidays: ["2027-01-01"],
+  });
+  assert.equal(monMorning.remainingWorkdays, 3);
+  assert.equal(monMorning.lastActiveIso, "2027-01-03");
+
+  // Account resets Wednesday 2026-12-30 18:00 Asia/Shanghai (= 10:00Z): afternoon reset includes Wed -> Tue, Wed = 2 workdays
+  const wedEvening = countRemainingWorkdaysUntilReset({
+    todayIso: "2026-12-29",
+    resetsAt: "2026-12-30T10:00:00Z",
+    timeZone: "Asia/Shanghai",
+    holidays: ["2027-01-01"],
+  });
+  assert.equal(wedEvening.remainingWorkdays, 2);
+  assert.equal(wedEvening.lastActiveIso, "2026-12-30");
+});
+
+test("reset_aligned mode adapts to mid-week installs, staggered resets, and stays drift-free all day", () => {
+  // Tuesday 2026-12-29, Fri 2027-01-01 holiday.
+  const calTue = buildWeekCalendar("2026-12-29", 2, ["2027-01-01"], []);
+  const members = [
+    { id: "u1", name: "Alice", managed: true, baseQuotaUsd: 40, todaySpendUsd: 100 },
+    { id: "u2", name: "Bob", managed: true, baseQuotaUsd: 40, todaySpendUsd: 0 },
+  ];
+
+  // Morning snapshot (0 spent today):
+  //   Acct A ($1000 cap, 40% used -> $600 left, resets Wed 18:00 -> 2 workdays) => $300/day
+  //   Acct B ($2000 cap, 25% used -> $1500 left, resets Mon 08:12 -> 3 workdays) => $500/day
+  //   Total today budget = $800
+  const planMorning = computeTeamPoolPlan({
+    weekCalendar: calTue,
+    weeklyBudgetUsd: 3000,
+    prevDaysSpendUsd: 0,
+    members: members.map((m) => ({ ...m, todaySpendUsd: 0 })),
+    budgetMode: "reset_aligned",
+    timeZone: "Asia/Shanghai",
+    holidays: ["2027-01-01"],
+    accounts: [
+      { id: "codex/a", selected: true, accountType: "subscription", effectiveCapacityUsd: 1000, estimatedRemainingUsd: 600, todaySpentInWindow: 0, resetsAt: "2026-12-30T10:00:00Z" },
+      { id: "codex/b", selected: true, accountType: "subscription", effectiveCapacityUsd: 2000, estimatedRemainingUsd: 1500, todaySpentInWindow: 0, resetsAt: "2027-01-04T00:12:00Z" },
+    ],
+  });
+  assert.equal(planMorning.effectiveBudgetMode, "reset_aligned");
+  assert.equal(planMorning.todayTotalBudget, 800);
+
+  // Mid-day snapshot after Alice spent $100 on Acct A (so Acct A live remaining dropped $600 -> $500):
+  //   startOfTodayRem(A) = $500 + $100 = $600 -> todayTotalBudget MUST remain $800 (zero drift!)
+  const planMidday = computeTeamPoolPlan({
+    weekCalendar: calTue,
+    weeklyBudgetUsd: 3000,
+    prevDaysSpendUsd: 0,
+    members,
+    budgetMode: "reset_aligned",
+    timeZone: "Asia/Shanghai",
+    holidays: ["2027-01-01"],
+    accounts: [
+      { id: "codex/a", selected: true, accountType: "subscription", effectiveCapacityUsd: 1000, estimatedRemainingUsd: 500, todaySpentInWindow: 100, resetsAt: "2026-12-30T10:00:00Z" },
+      { id: "codex/b", selected: true, accountType: "subscription", effectiveCapacityUsd: 2000, estimatedRemainingUsd: 1500, todaySpentInWindow: 0, resetsAt: "2027-01-04T00:12:00Z" },
+    ],
+  });
+  assert.equal(planMidday.todayTotalBudget, 800);
+  assert.equal(planMidday.liveAccountsRemainingUsd, 2000);
+  assert.equal(planMidday.weekRemainingBudget, 2000);
 });
 
 

@@ -428,6 +428,14 @@
             <div class="hint" id="t-h-model">下拉选择供应商全部模型或单个模型；不同池子选择不同模型范围即可同时生效、互不冲突。</div>
           </div>
           <div class="field">
+            <label id="t-lbl-budget-mode">预算分配模式</label>
+            <select id="cfg-budget-mode">
+              <option value="reset_aligned">账号实时剩余对齐（推荐订阅号，自动适配周中安装与重置日）</option>
+              <option value="calendar_week">自然周固定预算（周一至周日累计滚存）</option>
+            </select>
+            <div class="hint" id="t-h-budget-mode">「剩余对齐」按各订阅号真实剩余额度 ÷ 到各自重置日的剩余工作日分配；若设置了手动周预算或为按量供应商，自动使用自然周模式。</div>
+          </div>
+          <div class="field">
             <label id="t-lbl-margin">每周预留余量（防周末/应急断粮）</label>
             <div class="row-inline">
               <input id="cfg-margin-val" class="in-sm" type="number" min="0" step="10" value="0">
@@ -861,6 +869,13 @@
             : `<div class="notice warn"><b>Weekly budget is $0</b>: Enter a weekly budget in "Manual Weekly Budget $" below to activate allocation.</div>`
         );
       }
+      if (plan.effectiveBudgetMode === "calendar_week" && plan.remainingGapUsd !== null && plan.remainingGapUsd < -50) {
+        banners.push(
+          lang === "zh"
+            ? `<div class="notice warn"><b>上游账号实时剩余低于自然周估算 ${fmtUsd(Math.abs(plan.remainingGapUsd))}</b>（可能因周中安装插件、账号错峰重置或外部网页端消耗导致）。建议在下方「策略设置 → 预算分配模式」切换为 <b>账号实时剩余对齐</b>，避免提前透支。</div>`
+            : `<div class="notice warn"><b>Live upstream remaining is ${fmtUsd(Math.abs(plan.remainingGapUsd))} below calendar-week math</b> (e.g. mid-week install, off-Monday reset, or external spend). Consider switching Budget Mode to <b>Reset-Aligned</b> below.</div>`
+        );
+      }
       if (!config.enabled) {
         banners.push(
           lang === "zh"
@@ -878,23 +893,54 @@
 
       // KPI 1: Weekly budget
       const isManualWeek = config.manualWeeklyBudgetUsd !== null && config.manualWeeklyBudgetUsd > 0;
-      document.getElementById("k1-tag").textContent = isManualWeek ? t("manualTag") : t("autoTag");
+      const isResetAligned = plan.effectiveBudgetMode === "reset_aligned";
+      document.getElementById("k1-tag").textContent = isManualWeek
+        ? t("manualTag")
+        : isResetAligned
+          ? (lang === "zh" ? "剩余对齐" : "Reset-Aligned")
+          : t("autoTag");
       document.getElementById("k1-val").textContent = fmtUsd(plan.usableWeeklyBudget);
       const weekSpent = plan.prevDaysSpendUsd + plan.todayTeamSpend;
-      const weekPct = plan.usableWeeklyBudget > 0 ? Math.min(100, (weekSpent / plan.usableWeeklyBudget) * 100) : 0;
+      const weekPct = plan.usableWeeklyBudget > 0
+        ? Math.min(100, isResetAligned && plan.weekRemainingBudget !== null
+            ? ((plan.usableWeeklyBudget - plan.weekRemainingBudget) / plan.usableWeeklyBudget) * 100
+            : (weekSpent / plan.usableWeeklyBudget) * 100)
+        : 0;
+      const liveCompare =
+        !isResetAligned && plan.liveUsableRemainingUsd !== null
+          ? (lang === "zh" ? ` · 账号实剩 ${fmtUsd(plan.liveUsableRemainingUsd)}` : ` · Live left ${fmtUsd(plan.liveUsableRemainingUsd)}`)
+          : "";
       document.getElementById("k1-sub").textContent = lang === "zh"
-        ? `本周已用 ${fmtUsd(weekSpent)} · 剩余 ${fmtUsd(plan.weekRemainingBudget)}（${cal.totalWorkdays} 工作日，日均 ${fmtUsd(plan.dailyFreshBudget)}）`
-        : `Used ${fmtUsd(weekSpent)} · Left ${fmtUsd(plan.weekRemainingBudget)} (${cal.totalWorkdays} workdays, ${fmtUsd(plan.dailyFreshBudget)}/d)`;
+        ? (isResetAligned
+            ? `账号实时可用剩余 ${fmtUsd(plan.weekRemainingBudget)} · 本周本机已用 ${fmtUsd(weekSpent)}`
+            : `本周已用 ${fmtUsd(weekSpent)} · 剩余 ${fmtUsd(plan.weekRemainingBudget)}${liveCompare}（${cal.totalWorkdays} 工作日，日均 ${fmtUsd(plan.dailyFreshBudget)}）`)
+        : (isResetAligned
+            ? `Live usable left ${fmtUsd(plan.weekRemainingBudget)} · Local week used ${fmtUsd(weekSpent)}`
+            : `Used ${fmtUsd(weekSpent)} · Left ${fmtUsd(plan.weekRemainingBudget)}${liveCompare} (${cal.totalWorkdays} workdays, ${fmtUsd(plan.dailyFreshBudget)}/d)`);
       document.getElementById("k1-bar").style.width = weekPct.toFixed(1) + "%";
 
       // KPI 2: Today total available
       document.getElementById("k2-val").textContent = fmtUsd(plan.todayTotalBudget);
-      document.getElementById("k2-tag").textContent = plan.rolloverFromPrev > 0
-        ? (lang === "zh" ? `结转 +${fmtUsd(plan.rolloverFromPrev)}` : `Rollover +${fmtUsd(plan.rolloverFromPrev)}`)
-        : (lang === "zh" ? "无结转" : "No rollover");
-      document.getElementById("k2-sub").textContent = lang === "zh"
-        ? `今日新释放 ${fmtUsd(plan.todayFreshRelease)} + 前日结转 ${fmtUsd(plan.rolloverFromPrev)} · 今日已用 ${fmtUsd(plan.todayTeamSpend)}`
-        : `Fresh ${fmtUsd(plan.todayFreshRelease)} + Rollover ${fmtUsd(plan.rolloverFromPrev)} · Used ${fmtUsd(plan.todayTeamSpend)}`;
+      if (isResetAligned && plan.resetAlignedSummary) {
+        const ra = plan.resetAlignedSummary;
+        const wdSpan = ra.minRemainingWorkdays === ra.maxRemainingWorkdays
+          ? `${ra.minRemainingWorkdays}`
+          : `${ra.minRemainingWorkdays}~${ra.maxRemainingWorkdays}`;
+        document.getElementById("k2-tag").textContent =
+          ra.maxRemainingWorkdays === 0
+            ? (lang === "zh" ? "休息日直用" : "Off-day pool")
+            : (lang === "zh" ? `剩 ${wdSpan} 工作日` : `${wdSpan} workdays left`);
+        document.getElementById("k2-sub").textContent = lang === "zh"
+          ? `今日起账号可用 ${fmtUsd(ra.usableStartOfTodayRemainingUsd)} ÷ ${ra.maxRemainingWorkdays === 0 ? "重置前直用" : `剩 ${wdSpan} 工作日`} · 今日已用 ${fmtUsd(plan.todayTeamSpend)}`
+          : `Start-of-day ${fmtUsd(ra.usableStartOfTodayRemainingUsd)} ÷ ${ra.maxRemainingWorkdays === 0 ? "off-day" : `${wdSpan}d`} · Used ${fmtUsd(plan.todayTeamSpend)}`;
+      } else {
+        document.getElementById("k2-tag").textContent = plan.rolloverFromPrev > 0
+          ? (lang === "zh" ? `结转 +${fmtUsd(plan.rolloverFromPrev)}` : `Rollover +${fmtUsd(plan.rolloverFromPrev)}`)
+          : (lang === "zh" ? "无结转" : "No rollover");
+        document.getElementById("k2-sub").textContent = lang === "zh"
+          ? `今日新释放 ${fmtUsd(plan.todayFreshRelease)} + 前日结转 ${fmtUsd(plan.rolloverFromPrev)} · 今日已用 ${fmtUsd(plan.todayTeamSpend)}`
+          : `Fresh ${fmtUsd(plan.todayFreshRelease)} + Rollover ${fmtUsd(plan.rolloverFromPrev)} · Used ${fmtUsd(plan.todayTeamSpend)}`;
+      }
       const todayPct = plan.todayTotalBudget > 0 ? Math.min(100, (plan.todayTeamSpend / plan.todayTotalBudget) * 100) : 0;
       document.getElementById("k2-bar").style.width = todayPct.toFixed(1) + "%";
 
@@ -1029,6 +1075,9 @@
               ? `<b>${escapeHtml(a.balanceText || "—")}</b> <span class="muted">${lang === "zh" ? "当前余额" : "balance"}</span>`
               : `<span class="muted">${lang === "zh" ? "无周订阅窗口" : "No weekly window"}</span>`;
           const resetLocal = a.resetsAt ? new Date(a.resetsAt).toLocaleString(lang === "zh" ? "zh-CN" : "en-US", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+          const remWdBadge = isSub && a.remainingWorkdaysUntilReset !== null && a.remainingWorkdaysUntilReset !== undefined
+            ? ` <span class="badge muted" style="font-size:10.5px;">${lang === "zh" ? `剩${a.remainingWorkdaysUntilReset}工作日` : `${a.remainingWorkdaysUntilReset}d`}</span>`
+            : "";
           return `
             <tr data-acct-id="${escapeHtml(a.id)}">
               <td><input type="checkbox" class="a-sel" ${a.selected ? "checked" : ""}></td>
@@ -1043,7 +1092,7 @@
                   ${a.manualOverride !== null ? `<button type="button" class="small a-ovr-clear">${lang === "zh" ? "恢复自动" : "Auto"}</button>` : ""}
                 </div>
               </td>
-              <td class="num muted">${resetLocal}</td>
+              <td class="num muted">${resetLocal}${remWdBadge}</td>
             </tr>`;
         }).join("");
 
@@ -1071,6 +1120,7 @@
       renderModelPickerInto("model", data.modelOptions || [], currentPat, "", (val) => {
         document.getElementById("cfg-model").value = val;
       });
+      document.getElementById("cfg-budget-mode").value = config.budgetMode === "calendar_week" ? "calendar_week" : "reset_aligned";
       const marginMode = config.safetyMarginMode === "pct" ? "pct" : "usd";
       document.getElementById("cfg-margin-mode").value = marginMode;
       document.getElementById("cfg-margin-val").value = marginMode === "pct" ? (config.safetyMarginPct ?? 0) : (config.safetyMarginUsd ?? 0);
@@ -1562,6 +1612,7 @@
       const marginVal = Math.max(0, Number(document.getElementById("cfg-margin-val").value) || 0);
       saveConfig({
         modelPattern: document.getElementById("cfg-model").value.trim(),
+        budgetMode: document.getElementById("cfg-budget-mode").value === "calendar_week" ? "calendar_week" : "reset_aligned",
         safetyMarginMode: marginMode,
         safetyMarginUsd: marginMode === "usd" ? marginVal : (stateData?.config?.safetyMarginUsd ?? 0),
         safetyMarginPct: marginMode === "pct" ? Math.min(50, marginVal) : (stateData?.config?.safetyMarginPct ?? 0),

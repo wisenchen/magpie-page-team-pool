@@ -1,6 +1,6 @@
 {
   "name": "magpie-page-team-pool",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Magpie 团队弹性配额池插件：支持多模型/多供应商独立建池、订阅周容量自动校准、按工作日分摊预算、每人每日保底与公共池共享及次日滚存。Multi-pool shared quota page plugin for Magpie: auto-calibrated weekly capacity, workday split, daily base + shared pool & rollover.",
   "author": "wisen <wisen1999@gmail.com>",
   "license": "MIT",
